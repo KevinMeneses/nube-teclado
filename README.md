@@ -16,10 +16,13 @@ window: press the shortcut, play, press it again.
 - Lights its toolbar button while it is on.
 
 **Needs** the free [js_ReaScriptAPI](https://forum.cockos.com/showthread.php?t=212174) extension: REAPER's own "send
-all keyboard input to VKB" only works with the VKB window open, and on macOS that window always floats on top.
+all keyboard input to VKB" only works with the VKB window open, and on macOS that window always floats on top. You don't have to get it first:
+if it's missing, the first time you turn Nube Teclado on it opens ReaPack on js_ReaScriptAPI (one click), or without
+ReaPack it offers to download it into `UserPlugins` (pinned v1.310 from the author's GitHub, size checked). Either way,
+restart REAPER once. ReaPack itself can't install it along with this package: it has no dependencies, and shipping the
+file here would clash with everyone who already has it.
 
-**Install** — with [ReaPack](https://reapack.com): install *js_ReaScriptAPI* (ReaTeam Extensions) and **Nube
-Teclado** from `https://github.com/KevinMeneses/nube-plugins/raw/main/index.xml`. Or on macOS `./install.sh` (links the
+**Install** — with [ReaPack](https://reapack.com): install **Nube Teclado** from `https://github.com/KevinMeneses/nube-plugins/raw/main/index.xml`. Or on macOS `./install.sh` (links the
 script and downloads js_ReaScriptAPI if missing; restart REAPER), then load `Nube Teclado.lua` as a ReaScript. Give it
 a shortcut (e.g. Ctrl+K) and, if you like, a toolbar button.
 
@@ -61,8 +64,12 @@ Necesita la extensión gratis **js_ReaScriptAPI**. Sin ella no se puede: el "Sen
 REAPER solo funciona con la ventana del teclado virtual abierta (cerrada o escondida en un docker no llega nada,
 probado), y en Mac esa ventana siempre queda encima.
 
-- Con ReaPack: instala *js_ReaScriptAPI* (repositorio ReaTeam Extensions) y **Nube Teclado** (repositorio Nube
-  plugins). La acción queda registrada.
+No hace falta conseguirla antes: si falta, la primera vez que prendes Nube Teclado abre ReaPack en js_ReaScriptAPI
+(un clic: Instalar y Aplicar) o, sin ReaPack, pregunta si la baja de GitHub a `UserPlugins` (versión fija v1.310 del
+repositorio de su autor; revisa el tamaño). En los dos casos hay que reiniciar REAPER una vez. ReaPack no la puede
+instalar junto con este paquete: no maneja dependencias, y meter el archivo aquí chocaría con quien ya la tiene.
+
+- Con ReaPack: instala **Nube Teclado** (repositorio Nube plugins). La acción queda registrada.
 - En Mac sin ReaPack: `./install.sh` enlaza el script en `Scripts/Nube Teclado` y, si falta, baja js_ReaScriptAPI a
   `UserPlugins` (reinicia REAPER). Después: *Acciones > Mostrar lista > Nueva acción > Cargar ReaScript* y elige
   `Nube Teclado.lua`.
@@ -75,4 +82,8 @@ mientras está prendido. REAPER no deja poner botones propios en el panel del tr
 
 `tests/run.sh` abre un REAPER aparte con su propia configuración (el tuyo no se toca), le manda teclas de verdad
 (solo mientras está al frente: unos 20 s) y revisa las notas que llegan al track, que Cmd+Z no suene, que las flechas
-no muevan el cursor, que siga al track nuevo y que todo vuelva a como estaba.
+no muevan el cursor, que siga al track nuevo y que todo vuelva a como estaba. Necesita que el proceso que la corre
+tenga permiso de Accesibilidad (para mandar teclas).
+
+`tests/run_js.sh bajar` y `tests/run_js.sh reapack` prueban la primera vez sin la extensión, en un REAPER aparte con
+una configuración sin js_ReaScriptAPI: sin ReaPack la baja (y revisa el tamaño); con ReaPack abre su buscador.

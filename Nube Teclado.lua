@@ -1,10 +1,11 @@
 -- @description Nube Teclado: tocar el track seleccionado con el teclado de la Mac (sin ventana)
--- @version 1.0.0
+-- @version 1.0.1
 -- @author Kev Meneses
 -- @about
 --   Prende y apaga un teclado MIDI invisible: con un track seleccionado, el teclado de la computadora toca su
 --   instrumento sin abrir el Virtual MIDI Keyboard. Correr la accion otra vez (con el atajo que le pongas, p. ej.
---   Ctrl+K) lo apaga y deja el track como estaba. Necesita la extension js_ReaScriptAPI.
+--   Ctrl+K) lo apaga y deja el track como estaba. Necesita la extension js_ReaScriptAPI: si falta, la primera vez
+--   abre ReaPack en ella o la baja de GitHub (pregunta antes) y pide reiniciar REAPER.
 --
 -- Teclas (mismo dibujo que el Virtual MIDI Keyboard de REAPER):
 --   fila de abajo  Z S X D C V G B H N J M , L . ; /   = Do .. Mi (octava base)
@@ -134,13 +135,79 @@ function M.step(t_last, t_start)
   if moved then tip(string.format("Nube Teclado: Z = %s, fuerza %d", note_name(M.base), M.vel)) end
 end
 
-function M.start()
-  if not reaper.JS_VKeys_GetState then
-    reaper.MB("Nube Teclado necesita la extension js_ReaScriptAPI.\n\nInstalala con ReaPack (Extensions > ReaPack > "
-      .. "Browse packages > js_ReaScriptAPI) o copiando el archivo en la carpeta UserPlugins de REAPER, y reinicia "
-      .. "REAPER.", "Nube Teclado", 0)
-    return false
+-- js_ReaScriptAPI: ReaPack no maneja dependencias y meter el archivo en este paquete choca con quien ya la tiene
+-- (ReaPack no deja que dos paquetes instalen el mismo archivo). Por eso se consigue al prender por primera vez:
+-- con ReaPack se abre su buscador en js_ReaScriptAPI (repositorio ReaTeam Extensions, viene de fabrica); sin
+-- ReaPack se baja de GitHub a UserPlugins (version fija, se revisa el tamano). Las dos piden reiniciar REAPER.
+M.JS_URL = "https://github.com/juliansader/ReaExtensions/raw/master/js_ReaScriptAPI/v1.310/"
+M.JS_FILES = {  -- GetOS() -> archivo y tamano en bytes
+  mac_arm = { "reaper_js_ReaScriptAPI64ARM.dylib", 1932990 },
+  mac = { "reaper_js_ReaScriptAPI64.dylib", 2006768 },
+  win64 = { "reaper_js_ReaScriptAPI64.dll", 1003520 },
+  win32 = { "reaper_js_ReaScriptAPI32.dll", 835584 },
+  linux = { "reaper_js_ReaScriptAPI64.so", 2675448 },
+}
+M.mb = reaper.MB  -- las pruebas lo cambian para no quedar esperando un clic
+
+function M.js_file(os_name)
+  local o = os_name or reaper.GetOS()
+  if o:find("^mac") or o:find("^OSX") then return o:find("arm") and M.JS_FILES.mac_arm or M.JS_FILES.mac end
+  if o:find("^Win") then return o:find("64") and M.JS_FILES.win64 or M.JS_FILES.win32 end
+  if o:find("Linux") and o:find("x86_64") then return M.JS_FILES.linux end
+end
+
+local function file_size(path)
+  local f = io.open(path, "rb"); if not f then return nil end
+  local n = f:seek("end"); f:close(); return n
+end
+
+-- baja la extension a UserPlugins; devuelve true o nil y el motivo
+function M.download_js(dir)
+  local js = M.js_file(); if not js then return nil, "no hay version de js_ReaScriptAPI para " .. reaper.GetOS() end
+  dir = dir or (reaper.GetResourcePath() .. "/UserPlugins")
+  reaper.RecursiveCreateDirectory(dir, 0)
+  local dest = dir .. "/" .. js[1]
+  local tmp = dest .. ".bajando"
+  os.remove(tmp)
+  local cmd
+  if reaper.GetOS():find("^Win") then
+    cmd = string.format('curl.exe -sfL -o "%s" "%s%s"', tmp, M.JS_URL, js[1])  -- curl viene con Windows 10 y 11
+  else
+    cmd = string.format("/usr/bin/curl -sfL -o '%s' '%s%s'", tmp, M.JS_URL, js[1])
   end
+  reaper.ExecProcess(cmd, 120000)
+  if file_size(tmp) ~= js[2] then
+    os.remove(tmp); return nil, "la descarga no llego completa (sin internet o GitHub no respondio)"
+  end
+  os.remove(dest)
+  if not os.rename(tmp, dest) then os.remove(tmp); return nil, "no se pudo escribir en " .. dir end
+  return true
+end
+
+function M.get_js()
+  local T = "Nube Teclado"
+  if reaper.ReaPack_BrowsePackages then
+    if M.mb("Nube Teclado necesita la extensión gratis js_ReaScriptAPI (una sola vez).\n\n"
+        .. "Ahora se abre ReaPack con ella: haz clic derecho en js_ReaScriptAPI > Instalar, luego Aplicar, "
+        .. "y reinicia REAPER.", T, 1) == 1 then
+      reaper.ReaPack_BrowsePackages("js_ReaScriptAPI")
+    end
+    return
+  end
+  if M.mb("Nube Teclado necesita la extensión gratis js_ReaScriptAPI (una sola vez).\n\n"
+      .. "¿La bajo ahora de GitHub (github.com/juliansader/ReaExtensions) a la carpeta UserPlugins de REAPER?",
+      T, 4) ~= 6 then return end
+  local ok, why = M.download_js()
+  if ok then
+    M.mb("Listo. Reinicia REAPER para que cargue la extensión y vuelve a prender Nube Teclado.", T, 0)
+  else
+    M.mb("No se pudo bajar: " .. why .. ".\n\nInstálala a mano: copia el archivo de github.com/juliansader/"
+      .. "ReaExtensions en la carpeta UserPlugins de REAPER (Opciones > Mostrar carpeta de recursos) y reinicia.", T, 0)
+  end
+end
+
+function M.start()
+  if not reaper.JS_VKeys_GetState then M.get_js(); return false end
   if reaper.set_action_options then reaper.set_action_options(1 | 4) end  -- correrla otra vez la apaga; boton prendido
   M.restore_leftover()
   intercept(true)
